@@ -95,23 +95,38 @@ def login_limited(email):
     source = request.remote_addr or "unknown"
     if current_app.config["ON_VERCEL"]:
         source = request.headers.get("X-Vercel-Forwarded-For") or source
-    sources = [("source", source, 80), ("account", email[:254], 12)]
-    limited = False
-    for scope, value, limit in sources:
-        bucket = hmac.new(key, f"{scope}:{value}".encode(), hashlib.sha256).hexdigest()
-        row = db.execute("""
+    source_bucket = hmac.new(key, f"source:{source}".encode(), hashlib.sha256).hexdigest()
+    account_bucket = hmac.new(key, f"account:{email[:254]}".encode(), hashlib.sha256).hexdigest()
+    row = db.execute("""
+        WITH source_limit AS (
             INSERT INTO login_limits (bucket, window_start, attempts)
-            VALUES (%s, now(), 1)
+            VALUES (%(source)s, now(), 1)
             ON CONFLICT (bucket) DO UPDATE SET
                 attempts = CASE WHEN login_limits.window_start <= now() - interval '15 minutes'
                     THEN 1 ELSE LEAST(login_limits.attempts, 1000) + 1 END,
                 window_start = CASE WHEN login_limits.window_start <= now() - interval '15 minutes'
                     THEN now() ELSE login_limits.window_start END
             RETURNING attempts
-        """, (bucket,)).fetchone()
-        limited |= row["attempts"] > limit
-        if scope == "source" and limited:
-            break
-    db.execute("DELETE FROM login_limits WHERE window_start < now() - interval '1 day'")
+        ), account_limit AS (
+            INSERT INTO login_limits (bucket, window_start, attempts)
+            SELECT %(account)s, now(), 1 FROM source_limit WHERE attempts <= 80
+            ON CONFLICT (bucket) DO UPDATE SET
+                attempts = CASE WHEN login_limits.window_start <= now() - interval '15 minutes'
+                    THEN 1 ELSE LEAST(login_limits.attempts, 1000) + 1 END,
+                window_start = CASE WHEN login_limits.window_start <= now() - interval '15 minutes'
+                    THEN now() ELSE login_limits.window_start END
+            RETURNING attempts
+        ), expired AS (
+            SELECT bucket FROM login_limits
+            WHERE window_start < now() - interval '1 day'
+                AND bucket NOT IN (%(source)s, %(account)s)
+            ORDER BY window_start
+            LIMIT 100 FOR UPDATE SKIP LOCKED
+        ), cleaned AS (
+            DELETE FROM login_limits USING expired WHERE login_limits.bucket = expired.bucket
+        )
+        SELECT source_limit.attempts > 80 OR COALESCE(account_limit.attempts > 12, false) AS limited
+        FROM source_limit LEFT JOIN account_limit ON true
+    """, {"source": source_bucket, "account": account_bucket}).fetchone()
     db.commit()
-    return limited
+    return row["limited"]

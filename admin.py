@@ -200,13 +200,22 @@ def apply_action(db, user, action):
             raise ValueError("Move the account to Deleted Users before permanently deleting it.")
         if request.form.get("confirm_purge") != "DELETE":
             raise ValueError("Type DELETE to confirm permanent deletion.")
-        # Keep administrative events while removing their link to the erased account.
-        db.execute("UPDATE admin_activity SET target_user_id = NULL WHERE target_user_id = %s", (user_id,))
-        db.execute("UPDATE users SET approved_by = NULL WHERE approved_by = %s", (user_id,))
-        db.execute("DELETE FROM login_activity WHERE user_id = %s", (user_id,))
-        # PostgreSQL cascades the deletion to expenses, diary entries and timetable slots.
-        db.execute("DELETE FROM users WHERE id = %s AND role = 'user' AND status = 'deleted'", (user_id,))
-        audit(db, None, action)
+        # Run cleanup, cascading deletion and its audit in a single round trip.
+        db.execute("""
+            WITH anonymized AS (
+                UPDATE admin_activity SET target_user_id = NULL WHERE target_user_id = %(id)s
+            ), approvals AS (
+                UPDATE users SET approved_by = NULL
+                WHERE approved_by = %(id)s AND id <> %(id)s
+            ), logins AS (
+                DELETE FROM login_activity WHERE user_id = %(id)s
+            ), purged AS (
+                DELETE FROM users WHERE id = %(id)s AND role = 'user' AND status = 'deleted'
+                RETURNING id
+            )
+            INSERT INTO admin_activity (administrator_id, action, description, result)
+            SELECT %(administrator)s, 'purge', %(description)s, 'success' FROM purged
+        """, {"id": user_id, "administrator": g.user["id"], "description": EVENTS[action]})
         return
     elif status == "deleted":
         raise ValueError("Restore the account before editing it.")
