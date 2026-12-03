@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {% block title %}ExpenseFlow{% endblock %}
+    </title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script>
+        document.documentElement.dataset.theme =
+            localStorage.getItem("theme") || "light";
+    </script>
+</head>
+
+<body>
+
+{% macro csrf_input() %}
+    <input type="hidden"
+           name="csrf_token"
+           value="{{ csrf_token() }}">
+{% endmacro %}
+
+{% macro budget_card(summary) %}
+
+<div class="stats-grid">
+
+    <div class="card stat-card">
+        <span>Total spending</span>
+        <h2>{{ summary.total | money }}</h2>
+    </div>
+
+    <div class="card stat-card">
+        <span>Monthly goal</span>
+        <h2>{{ summary.goal | money }}</h2>
+    </div>
+
+    <div class="card stat-card">
+
+        {% if summary.goal == 0 %}
+            <span>Budget status</span>
+            <h2>Not set</h2>
+
+        {% elif summary.over_budget %}
+            <span>Over budget</span>
+            <h2 class="danger-text">
+                {{ (-summary.remaining) | money }}
+            </h2>
+
+        {% else %}
+            <span>Remaining budget</span>
+            <h2 class="success-text">
+                {{ summary.remaining | money }}
+            </h2>
+        {% endif %}
+
+    </div>
+
+</div>
+
+<div class="card">
+
+    <div class="section-heading">
+        <h3>Monthly budget progress</h3>
+
+        {% if summary.goal %}
+            <strong>{{ summary.percentage }}%</strong>
+        {% endif %}
+    </div>
+
+    {% if summary.goal %}
+
+        <div class="progress-track">
+            <div class="progress-fill
+                 {{ 'over-budget' if summary.over_budget else '' }}"
+                 style="width: {{ summary.progress }}%">
+            </div>
+        </div>
+
+        <p class="muted">
+            {{ summary.total | money }} spent out of
+            {{ summary.goal | money }}
+        </p>
+
+    {% else %}
+
+        <p class="muted">
+            Set a monthly spending goal in your profile.
+        </p>
+
+        <a href="{{ url_for('profile') }}"
+           class="btn btn-secondary">
+            Set goal
+        </a>
+
+    {% endif %}
+
+</div>
+
+{% endmacro %}
+
+
+{% if current_user %}
+
+<aside class="sidebar" id="sidebar">
+
+    <div class="brand">
+        <div class="brand-icon">₹</div>
+
+        <div>
+            <strong>ExpenseFlow</strong>
+            <small>Personal finance</small>
+        </div>
+    </div>
+
+    <nav class="navigation">
+
+        <a href="{{ url_for('dashboard') }}"
+           class="{{ 'active' if request.endpoint == 'dashboard' else '' }}">
+            <span>▦</span> Dashboard
+        </a>
+
+        <a href="{{ url_for('expenses') }}"
+           class="{{ 'active' if request.endpoint in ['expenses', 'edit_expense'] else '' }}">
+            <span>₹</span> Expenses
+        </a>
+
+        <a href="{{ url_for('diary') }}"
+           class="{{ 'active' if request.endpoint == 'diary' else '' }}">
+            <span>▤</span> Daily Diary
+        </a>
+
+        <a href="{{ url_for('timetable') }}"
+           class="{{ 'active' if request.endpoint in ['timetable', 'edit_slot'] else '' }}">
+            <span>▦</span> Timetable
+        </a>
+
+        <a href="{{ url_for('profile') }}"
+           class="{{ 'active' if request.endpoint == 'profile' else '' }}">
+            <span>○</span> Profile
+        </a>
+
+    </nav>
+
+    <div class="sidebar-bottom">
+
+        <div class="user-info">
+
+            <img class="avatar"
+                 alt="Profile picture"
+                 src="{{ url_for('profile_picture') if current_user.profile_pic else url_for('static', filename='images/avatar.svg') }}">
+
+            <div>
+                <strong>{{ current_user.name }}</strong>
+                <small>{{ current_user.email }}</small>
+            </div>
+
+        </div>
+
+        <form action="{{ url_for('logout') }}"
+              method="POST">
+
+            {{ csrf_input() }}
+
+            <button class="btn btn-secondary full-width">
+                Logout
+            </button>
+
+        </form>
+
+    </div>
+
+</aside>
+
+<div class="main-content">
+
+    <header class="topbar">
+
+        <button id="menu-toggle"
+                class="icon-button mobile-menu"
+                type="button"
+                aria-label="Toggle menu"
+                aria-expanded="false">
+            ☰
+        </button>
+
+        <div>
+            <strong>Personal workspace</strong>
+            <small>{{ today }}</small>
+        </div>
+
+        <button class="icon-button theme-toggle"
+                type="button"
+                aria-label="Toggle dark mode">
+            ◐
+        </button>
+
+    </header>
+
+{% else %}
+
+<div class="auth-layout">
+
+    <button class="icon-button theme-toggle auth-theme"
+            type="button"
+            aria-label="Toggle dark mode">
+        ◐
+    </button>
+
+{% endif %}
+
+
+<main class="{{ 'page-content' if current_user else 'auth-content' }}">
+
+    <!-- Display success and error messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+
+        {% for category, message in messages %}
+
+            <div class="alert alert-{{ category }}"
+                 role="alert">
+
+                <span>{{ message }}</span>
+
+                <button type="button"
+                        class="alert-close"
+                        aria-label="Dismiss message">
+                    ×
+                </button>
+
+            </div>
+
+        {% endfor %}
+
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+</main>
+
+</div>
+
+<!-- Chart.js is loaded from a CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js">
+</script>
+
+<script src="{{ url_for('static', filename='js/app.js') }}">
+</script>
+
+{% block scripts %}{% endblock %}
+
+</body>
+</html>

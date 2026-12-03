@@ -1,0 +1,1011 @@
+/* ==========================================
+   1. THEME VARIABLES
+========================================== */
+
+:root {
+    --primary: #15803d;
+    --primary-hover: #166534;
+    --primary-soft: #ecfdf3;
+
+    --background: #f5f7fa;
+    --surface: #ffffff;
+    --surface-secondary: #f8fafc;
+
+    --text: #172033;
+    --muted: #64748b;
+    --border: #e2e8f0;
+
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --success: #16a34a;
+
+    --shadow: 0 3px 15px rgba(15, 23, 42, 0.04);
+    --radius: 14px;
+    --sidebar-width: 245px;
+
+    color-scheme: light;
+}
+
+[data-theme="dark"] {
+    --primary: #15803d;
+    --primary-hover: #166534;
+    --primary-soft: #153728;
+
+    --background: #0f172a;
+    --surface: #182235;
+    --surface-secondary: #202c40;
+
+    --text: #e2e8f0;
+    --muted: #a1afc2;
+    --border: #334155;
+
+    --danger: #f87171;
+    --danger-soft: #41252c;
+    --success: #4ade80;
+
+    --shadow: none;
+
+    color-scheme: dark;
+}
+
+
+/* ==========================================
+   2. GLOBAL STYLES
+========================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+h1, h2, h3, p {
+    margin-top: 0;
+}
+
+h1 {
+    font-size: 30px;
+    letter-spacing: -0.8px;
+    margin-bottom: 6px;
+}
+
+h2 {
+    font-size: 24px;
+    margin-bottom: 8px;
+}
+
+h3 {
+    font-size: 17px;
+    margin-bottom: 18px;
+}
+
+a {
+    color: var(--success);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+small,
+.muted {
+    color: var(--muted);
+}
+
+.success-text {
+    color: var(--success);
+}
+
+.danger-text,
+.text-danger {
+    color: var(--danger);
+}
+
+.full-width {
+    width: 100%;
+}
+
+.eyebrow {
+    color: var(--success);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+}
+
+
+/* ==========================================
+   3. SIDEBAR
+========================================== */
+
+.sidebar {
+    width: var(--sidebar-width);
+    height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 24px 18px;
+
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+
+    z-index: 100;
+    overflow-y: auto;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 38px;
+}
+
+.brand-icon {
+    width: 44px;
+    height: 44px;
+
+    display: grid;
+    place-items: center;
+
+    background: var(--primary);
+    color: white;
+
+    border-radius: 12px;
+    font-size: 25px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.brand strong {
+    display: block;
+    font-size: 19px;
+    letter-spacing: -0.5px;
+}
+
+.brand small {
+    display: block;
+    font-size: 11px;
+}
+
+.navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.navigation a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    color: var(--muted);
+    padding: 12px 14px;
+    border-radius: 9px;
+
+    font-weight: 500;
+    transition: background 0.2s;
+}
+
+.navigation a span {
+    font-size: 19px;
+    width: 20px;
+    text-align: center;
+}
+
+.navigation a:hover,
+.navigation a.active {
+    background: var(--primary-soft);
+    color: var(--success);
+    text-decoration: none;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    padding-top: 24px;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+    margin-bottom: 10px;
+}
+
+.user-info div {
+    min-width: 0;
+}
+
+.user-info strong,
+.user-info small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.user-info small {
+    font-size: 11px;
+}
+
+.avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+
+/* ==========================================
+   4. MAIN PAGE AND HEADER
+========================================== */
+
+.main-content {
+    margin-left: var(--sidebar-width);
+    min-height: 100vh;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+
+    min-height: 70px;
+    padding: 12px 30px;
+
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.topbar strong,
+.topbar small {
+    display: block;
+}
+
+.topbar .theme-toggle {
+    margin-left: auto;
+}
+
+.page-content {
+    max-width: 1500px;
+    margin: auto;
+    padding: 30px;
+}
+
+.page-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+
+.page-heading p {
+    color: var(--muted);
+    margin-bottom: 0;
+}
+
+.section-title {
+    font-size: 19px;
+    margin-bottom: 15px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.section-heading h3 {
+    margin: 0;
+}
+
+.mobile-menu {
+    display: none !important;
+}
+
+
+/* ==========================================
+   5. CARDS AND GRIDS
+========================================== */
+
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+
+    padding: 23px;
+    margin-bottom: 22px;
+
+    box-shadow: var(--shadow);
+    min-width: 0;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.stat-card span {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.stat-card h2 {
+    margin-top: 8px;
+    margin-bottom: 0;
+    font-size: clamp(19px, 2.3vw, 30px);
+    overflow-wrap: anywhere;
+}
+
+.two-column {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    align-items: start;
+}
+
+.narrow-card {
+    max-width: 650px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+}
+
+.four-columns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+
+/* ==========================================
+   6. BUTTONS
+========================================== */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    padding: 10px 17px;
+
+    border: 1px solid transparent;
+    border-radius: 8px;
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+
+    transition: background 0.2s;
+}
+
+.btn:hover {
+    text-decoration: none;
+}
+
+.btn-primary {
+    background: var(--primary);
+    color: #ffffff;
+}
+
+.btn-primary:hover {
+    background: var(--primary-hover);
+}
+
+.btn-secondary {
+    background: var(--surface-secondary);
+    color: var(--text);
+    border-color: var(--border);
+}
+
+.btn-secondary:hover {
+    background: var(--border);
+}
+
+.btn-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.btn-small {
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+.icon-button {
+    width: 38px;
+    height: 38px;
+
+    display: grid;
+    place-items: center;
+
+    background: var(--surface-secondary);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+
+    color: var(--text);
+    font-size: 20px;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+
+/* ==========================================
+   7. FORMS
+========================================== */
+
+.form-group {
+    margin-bottom: 17px;
+}
+
+label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+input,
+select,
+textarea {
+    width: 100%;
+    min-width: 0;
+
+    padding: 11px 12px;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    background: var(--surface-secondary);
+    color: var(--text);
+
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--success);
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--muted);
+}
+
+textarea {
+    resize: vertical;
+    min-height: 130px;
+}
+
+.form-group small {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+}
+
+.filter-form {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+
+.filter-form label {
+    margin: 0;
+}
+
+.filter-form input {
+    width: auto;
+}
+
+.spaced-form {
+    margin-top: 14px;
+}
+
+
+/* ==========================================
+   8. BUDGET PROGRESS AND CHART
+========================================== */
+
+.progress-track {
+    height: 12px;
+    background: var(--surface-secondary);
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+
+.progress-fill {
+    height: 100%;
+    background: #16a34a;
+    border-radius: 20px;
+    transition: width 0.4s ease;
+}
+
+.progress-fill.over-budget {
+    background: #dc2626;
+}
+
+.progress-track + p {
+    margin-top: 10px;
+    margin-bottom: 0;
+}
+
+.chart-container {
+    height: 270px;
+    position: relative;
+}
+
+
+/* ==========================================
+   9. TABLES AND EXPENSE RECORDS
+========================================== */
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+th,
+td {
+    padding: 13px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+th {
+    background: var(--surface-secondary);
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+td {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.category-tag {
+    display: inline-block;
+    padding: 4px 10px;
+
+    background: var(--primary-soft);
+    color: var(--success);
+
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.expense-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    padding: 13px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.expense-item:last-child {
+    border-bottom: none;
+}
+
+.expense-item div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.expense-item small {
+    display: block;
+    margin-top: 3px;
+}
+
+.expense-item > strong {
+    white-space: nowrap;
+}
+
+.empty-state {
+    text-align: center;
+    color: var(--muted);
+    padding: 30px 10px;
+}
+
+
+/* ==========================================
+   10. DIARY
+========================================== */
+
+.diary-preview {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.daily-total {
+    background: var(--primary-soft);
+    padding: 18px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+}
+
+.daily-total h2 {
+    margin: 5px 0 0;
+    color: var(--success);
+}
+
+.history-list {
+    max-height: 350px;
+    overflow-y: auto;
+}
+
+.history-item {
+    display: flex;
+    justify-content: space-between;
+
+    padding: 12px;
+    margin-bottom: 6px;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    color: var(--text);
+}
+
+.history-item:hover,
+.history-item.selected {
+    background: var(--primary-soft);
+    text-decoration: none;
+}
+
+
+/* ==========================================
+   11. TIMETABLE
+========================================== */
+
+.timetable-table {
+    min-width: 950px;
+    table-layout: fixed;
+}
+
+.timetable-table th:first-child {
+    width: 115px;
+}
+
+.timetable-table td {
+    vertical-align: top;
+    padding: 7px;
+    border: 1px solid var(--border);
+}
+
+.slot-card {
+    background: var(--surface-secondary);
+    padding: 10px;
+    border-radius: 7px;
+    border-left: 3px solid #3b82f6;
+    min-height: 75px;
+    overflow-wrap: anywhere;
+}
+
+.slot-card strong {
+    font-size: 12px;
+}
+
+.slot-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    font-size: 11px;
+}
+
+.slot-actions button {
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 11px;
+}
+
+.schedule-item {
+    padding: 12px;
+    margin-bottom: 10px;
+
+    border-left: 3px solid #3b82f6;
+    background: var(--surface-secondary);
+    border-radius: 7px;
+}
+
+.time-label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.current-slot {
+    background: var(--primary-soft) !important;
+    border-left-color: var(--success) !important;
+}
+
+.timetable-legend {
+    margin-top: 15px;
+    margin-bottom: 0;
+    font-size: 12px;
+}
+
+.legend-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--success);
+    margin-right: 5px;
+}
+
+
+/* ==========================================
+   12. PROFILE
+========================================== */
+
+.profile-picture-area {
+    text-align: center;
+    padding: 15px 0 20px;
+}
+
+.profile-avatar {
+    width: 110px;
+    height: 110px;
+
+    object-fit: cover;
+    border-radius: 50%;
+    border: 4px solid var(--primary-soft);
+}
+
+.profile-picture-area h2 {
+    margin-top: 12px;
+    margin-bottom: 2px;
+}
+
+.info-box {
+    margin-top: 20px;
+    padding: 14px;
+
+    border-radius: 8px;
+    background: var(--surface-secondary);
+    color: var(--muted);
+
+    font-size: 13px;
+}
+
+
+/* ==========================================
+   13. AUTHENTICATION PAGES
+========================================== */
+
+.auth-layout {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 30px 20px;
+}
+
+.auth-content {
+    width: 100%;
+    max-width: 450px;
+}
+
+.auth-card {
+    padding: 32px;
+    margin-bottom: 0;
+}
+
+.auth-heading {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.auth-heading .brand-icon {
+    margin: 0 auto 18px;
+    width: 55px;
+    height: 55px;
+}
+
+.auth-heading h1 {
+    font-size: 26px;
+}
+
+.auth-heading p {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.auth-footer {
+    margin-top: 20px;
+    margin-bottom: 0;
+    text-align: center;
+    font-size: 13px;
+}
+
+.auth-theme {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+}
+
+
+/* ==========================================
+   14. NOTIFICATIONS
+========================================== */
+
+.alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    padding: 13px 16px;
+    margin-bottom: 18px;
+    border-radius: 9px;
+}
+
+.alert-success {
+    background: var(--primary-soft);
+    color: var(--success);
+}
+
+.alert-error {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.alert-close {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 21px;
+}
+
+
+/* ==========================================
+   15. RESPONSIVE MOBILE DESIGN
+========================================== */
+
+@media (max-width: 1100px) {
+
+    .four-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .page-content {
+        padding: 22px;
+    }
+
+}
+
+@media (max-width: 850px) {
+
+    .sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        box-shadow: 10px 0 30px rgba(0, 0, 0, 0.1);
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+    }
+
+    .main-content {
+        margin-left: 0;
+    }
+
+    .mobile-menu {
+        display: grid !important;
+    }
+
+    .topbar {
+        padding: 12px 20px;
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    h1 {
+        font-size: 25px;
+    }
+
+    .page-content {
+        padding: 16px;
+    }
+
+    .stats-grid,
+    .two-column,
+    .form-grid,
+    .four-columns {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .card {
+        padding: 17px;
+        margin-bottom: 16px;
+    }
+
+    .page-heading {
+        align-items: flex-start;
+    }
+
+    .chart-container {
+        height: 240px;
+    }
+
+    .filter-form {
+        width: 100%;
+    }
+
+    .filter-form input {
+        flex: 1;
+    }
+
+    .auth-card {
+        padding: 24px;
+    }
+
+    th,
+    td {
+        padding: 10px;
+    }
+
+}

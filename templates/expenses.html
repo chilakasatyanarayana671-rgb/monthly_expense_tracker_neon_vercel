@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% from "base.html" import csrf_input, budget_card with context %}
+
+{% block title %}Expenses | ExpenseFlow{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+
+    <div>
+        <h1>Expenses</h1>
+        <p>Record and monitor your monthly spending.</p>
+    </div>
+
+    <form method="GET" class="filter-form">
+
+        <label for="month">Select month</label>
+
+        <input type="month"
+               id="month"
+               name="month"
+               value="{{ month }}"
+               required>
+
+        <button class="btn btn-secondary">View</button>
+
+    </form>
+
+</div>
+
+{{ budget_card(summary) }}
+
+<div class="two-column">
+
+    <section class="card">
+
+        <h3>Add new expense</h3>
+
+        <form method="POST">
+
+            {{ csrf_input() }}
+
+            <div class="form-grid">
+
+                <div class="form-group">
+
+                    <label for="amount">Amount (₹)</label>
+
+                    <input type="number"
+                           id="amount"
+                           name="amount"
+                           min="0.01"
+                           max="100000000"
+                           step="0.01"
+                           placeholder="0.00"
+                           required>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="category">Category</label>
+
+                    <select id="category"
+                            name="category"
+                            required>
+
+                        {% for category in categories %}
+
+                            <option value="{{ category }}">
+                                {{ category }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="reason">Reason</label>
+
+                    <input type="text"
+                           id="reason"
+                           name="reason"
+                           maxlength="250"
+                           placeholder="Lunch, groceries..."
+                           required>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="date">Date</label>
+
+                    <input type="date"
+                           id="date"
+                           name="date"
+                           value="{{ today }}"
+                           required>
+
+                </div>
+
+            </div>
+
+            <button class="btn btn-primary full-width">
+                + Save expense
+            </button>
+
+        </form>
+
+    </section>
+
+    <section class="card">
+
+        <h3>Category breakdown</h3>
+
+        <div class="chart-container">
+
+            <canvas id="category-chart"
+                    data-labels='{{ summary.chart_labels | tojson }}'
+                    data-values='{{ summary.chart_values | tojson }}'>
+            </canvas>
+
+        </div>
+
+    </section>
+
+</div>
+
+<section class="card">
+
+    <div class="section-heading">
+
+        <h3>Transaction history</h3>
+
+        <span class="muted">
+            {{ records | length }} transactions
+        </span>
+
+    </div>
+
+    <div class="table-responsive">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Reason</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for expense in records %}
+
+                    <tr>
+
+                        <td>{{ expense.date }}</td>
+                        <td>{{ expense.reason }}</td>
+
+                        <td>
+                            <span class="category-tag">
+                                {{ expense.category }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <strong>
+                                {{ expense.amount | money }}
+                            </strong>
+                        </td>
+
+                        <td>
+
+                            <div class="actions">
+
+                                <a class="btn btn-small btn-secondary"
+                                   href="{{ url_for('edit_expense', expense_id=expense.id) }}">
+                                    Edit
+                                </a>
+
+                                <form method="POST"
+                                      action="{{ url_for('delete_expense', expense_id=expense.id) }}"
+                                      data-confirm="Delete this expense permanently?">
+
+                                    {{ csrf_input() }}
+
+                                    <button class="btn btn-small btn-danger">
+                                        Delete
+                                    </button>
+
+                                </form>
+
+                            </div>
+
+                        </td>
+
+                    </tr>
+
+                {% else %}
+
+                    <tr>
+                        <td colspan="5" class="empty-state">
+                            No expenses for this month.
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</section>
+
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "base.html" import csrf_input with context %}
+
+{% block title %}Edit Activity | ExpenseFlow{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h1>Edit activity</h1>
+        <p>Update your weekly schedule.</p>
+    </div>
+</div>
+
+<section class="card narrow-card">
+
+    <form method="POST">
+
+        {{ csrf_input() }}
+
+        <div class="form-group">
+
+            <label for="day">Day</label>
+
+            <select id="day" name="day">
+
+                {% for day in days %}
+
+                    <option value="{{ day }}"
+                        {{ 'selected' if day == slot.day else '' }}>
+
+                        {{ day }}
+
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="start_time">Start time</label>
+
+            <input type="time"
+                   id="start_time"
+                   name="start_time"
+                   value="{{ slot.start_time }}"
+                   required>
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="end_time">End time</label>
+
+            <input type="time"
+                   id="end_time"
+                   name="end_time"
+                   value="{{ slot.end_time }}"
+                   required>
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="activity">Activity</label>
+
+            <input type="text"
+                   id="activity"
+                   name="activity"
+                   value="{{ slot.activity }}"
+                   maxlength="250"
+                   required>
+
+        </div>
+
+        <div class="actions">
+
+            <button class="btn btn-primary">
+                Save changes
+            </button>
+
+            <a class="btn btn-secondary"
+               href="{{ url_for('timetable') }}">
+                Cancel
+            </a>
+
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

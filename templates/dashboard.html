@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% from "base.html" import budget_card with context %}
+
+{% block title %}Dashboard | ExpenseFlow{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+
+    <div>
+        <p class="eyebrow">YOUR PERSONAL WORKSPACE</p>
+
+        <h1>Hello, {{ current_user.name }}!</h1>
+
+        <p>Track your spending and plan your day.</p>
+    </div>
+
+    <a class="btn btn-primary"
+       href="{{ url_for('expenses') }}">
+        + Add expense
+    </a>
+
+</div>
+
+<h2 class="section-title">
+    Monthly overview · {{ month }}
+</h2>
+
+{{ budget_card(summary) }}
+
+<div class="two-column">
+
+    <section class="card">
+
+        <h3>Spending by category</h3>
+
+        <div class="chart-container">
+
+            <canvas id="category-chart"
+                    data-labels='{{ summary.chart_labels | tojson }}'
+                    data-values='{{ summary.chart_values | tojson }}'>
+            </canvas>
+
+        </div>
+
+    </section>
+
+    <section class="card">
+
+        <div class="section-heading">
+
+            <h3>Today's diary</h3>
+
+            <a href="{{ url_for('diary') }}">
+                {{ 'Edit' if note else 'Write note' }}
+            </a>
+
+        </div>
+
+        {% if note %}
+
+            <p class="diary-preview">{{ note.note }}</p>
+
+        {% else %}
+
+            <div class="empty-state">
+                You haven't written a diary entry today.
+            </div>
+
+        {% endif %}
+
+    </section>
+
+</div>
+
+<div class="two-column">
+
+    <section class="card">
+
+        <div class="section-heading">
+            <h3>Today's schedule</h3>
+            <a href="{{ url_for('timetable') }}">View all</a>
+        </div>
+
+        <p class="muted">{{ weekday }}</p>
+
+        {% for slot in slots %}
+
+            <div class="schedule-item"
+                 data-day="{{ slot.day }}"
+                 data-start="{{ slot.start_time }}"
+                 data-end="{{ slot.end_time }}">
+
+                <span class="time-label">
+                    {{ slot.start_time }} – {{ slot.end_time }}
+                </span>
+
+                <strong>{{ slot.activity }}</strong>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty-state">
+                No activities scheduled for today.
+            </div>
+
+        {% endfor %}
+
+    </section>
+
+    <section class="card">
+
+        <div class="section-heading">
+            <h3>Recent expenses</h3>
+            <a href="{{ url_for('expenses') }}">View all</a>
+        </div>
+
+        {% for expense in recent_expenses %}
+
+            <div class="expense-item">
+
+                <div>
+                    <strong>{{ expense.reason }}</strong>
+
+                    <small>
+                        {{ expense.category }} · {{ expense.date }}
+                    </small>
+                </div>
+
+                <strong>{{ expense.amount | money }}</strong>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty-state">
+                No expenses recorded yet.
+            </div>
+
+        {% endfor %}
+
+    </section>
+
+</div>
+
+{% endblock %}

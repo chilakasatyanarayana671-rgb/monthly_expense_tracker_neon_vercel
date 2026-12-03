@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% from "base.html" import csrf_input with context %}
+
+{% block title %}Daily Diary | ExpenseFlow{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+
+    <div>
+        <h1>Daily diary</h1>
+        <p>Reflect on your day and review daily spending.</p>
+    </div>
+
+    <form method="GET" class="filter-form">
+
+        <label for="selected_date">Choose date</label>
+
+        <input type="date"
+               id="selected_date"
+               name="date"
+               value="{{ selected_date }}"
+               required>
+
+        <button class="btn btn-secondary">Open</button>
+
+    </form>
+
+</div>
+
+<div class="two-column">
+
+    <section class="card">
+
+        <div class="section-heading">
+
+            <h3>What I did today</h3>
+
+            <span class="muted">{{ selected_date }}</span>
+
+        </div>
+
+        <form method="POST">
+
+            {{ csrf_input() }}
+
+            <input type="hidden"
+                   name="date"
+                   value="{{ selected_date }}">
+
+            <div class="form-group">
+
+                <label for="note">Your diary entry</label>
+
+                <textarea id="note"
+                          name="note"
+                          rows="12"
+                          maxlength="10000"
+                          placeholder="Write about your day..."
+                          required>{{ entry.note if entry else '' }}</textarea>
+
+                <small id="note-count"></small>
+
+            </div>
+
+            <button class="btn btn-primary">
+                Save diary
+            </button>
+
+        </form>
+
+        {% if entry %}
+
+            <form class="spaced-form"
+                  method="POST"
+                  action="{{ url_for('delete_diary') }}"
+                  data-confirm="Delete this diary entry permanently?">
+
+                {{ csrf_input() }}
+
+                <input type="hidden"
+                       name="date"
+                       value="{{ selected_date }}">
+
+                <button class="btn btn-danger">
+                    Delete diary
+                </button>
+
+            </form>
+
+        {% endif %}
+
+    </section>
+
+    <section class="card">
+
+        <h3>Expenses for this day</h3>
+
+        <div class="daily-total">
+
+            <span>Total spending</span>
+
+            <h2>{{ daily_total | money }}</h2>
+
+        </div>
+
+        {% for expense in daily_expenses %}
+
+            <div class="expense-item">
+
+                <div>
+
+                    <strong>{{ expense.reason }}</strong>
+
+                    <small>{{ expense.category }}</small>
+
+                </div>
+
+                <strong>{{ expense.amount | money }}</strong>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty-state">
+                No expenses recorded for this date.
+            </div>
+
+        {% endfor %}
+
+    </section>
+
+</div>
+
+<section class="card">
+
+    <h3>Previous diary entries</h3>
+
+    <div class="history-list">
+
+        {% for item in history %}
+
+            <a href="{{ url_for('diary', date=item.date) }}"
+               class="history-item
+                      {{ 'selected' if item.date == selected_date else '' }}">
+
+                <span>{{ item.date }}</span>
+
+                <span>Open →</span>
+
+            </a>
+
+        {% else %}
+
+            <p class="muted">No diary entries yet.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+{% endblock %}

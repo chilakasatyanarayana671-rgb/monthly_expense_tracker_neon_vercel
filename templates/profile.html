@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% from "base.html" import csrf_input with context %}
+
+{% block title %}Profile | ExpenseFlow{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+
+    <div>
+        <h1>My profile</h1>
+        <p>Manage your personal details and spending goal.</p>
+    </div>
+
+</div>
+
+<div class="two-column">
+
+    <section class="card">
+
+        <h3>Personal information</h3>
+
+        <div class="profile-picture-area">
+
+            <img id="profile-preview"
+                 class="profile-avatar"
+                 alt="Profile picture"
+                 src="{{ url_for('profile_picture') if current_user.profile_pic else url_for('static', filename='images/avatar.svg') }}">
+
+            <h2>{{ current_user.name }}</h2>
+
+            <p class="muted">{{ current_user.email }}</p>
+
+        </div>
+
+        <form method="POST"
+              enctype="multipart/form-data">
+
+            {{ csrf_input() }}
+
+            <div class="form-group">
+
+                <label for="profile_pic">
+                    Upload profile picture
+                </label>
+
+                <input type="file"
+                       id="profile_pic"
+                       name="profile_pic"
+                       accept="image/jpeg,image/png,image/webp">
+
+                <small>JPG, PNG or WEBP. Maximum 2 MB.</small>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="name">Full name</label>
+
+                <input type="text"
+                       id="name"
+                       name="name"
+                       value="{{ current_user.name }}"
+                       minlength="2"
+                       maxlength="100"
+                       required>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="email">Email address</label>
+
+                <input type="email"
+                       id="email"
+                       name="email"
+                       value="{{ current_user.email }}"
+                       maxlength="254"
+                       required>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="monthly_goal">
+                    Monthly spending goal (₹)
+                </label>
+
+                <input type="number"
+                       id="monthly_goal"
+                       name="monthly_goal"
+                       min="0"
+                       max="100000000"
+                       step="0.01"
+                       value="{{ '%.2f' | format(current_user.monthly_goal / 100) }}"
+                       required>
+
+                <small>
+                    Set to zero if you do not want a budget goal.
+                </small>
+
+            </div>
+
+            <button class="btn btn-primary full-width">
+                Save profile
+            </button>
+
+        </form>
+
+        {% if current_user.profile_pic %}
+
+            <form method="POST"
+                  class="spaced-form"
+                  action="{{ url_for('remove_profile_picture') }}"
+                  data-confirm="Remove your profile picture?">
+
+                {{ csrf_input() }}
+
+                <button class="btn btn-secondary full-width">
+                    Remove profile picture
+                </button>
+
+            </form>
+
+        {% endif %}
+
+    </section>
+
+    <section class="card">
+
+        <h3>Security & password</h3>
+
+        <p class="muted">
+            Keep your account secure by using a strong password.
+        </p>
+
+        <form method="POST"
+              action="{{ url_for('change_password') }}">
+
+            {{ csrf_input() }}
+
+            <div class="form-group">
+
+                <label for="current_password">
+                    Current password
+                </label>
+
+                <input type="password"
+                       id="current_password"
+                       name="current_password"
+                       autocomplete="current-password"
+                       required>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="new_password">New password</label>
+
+                <input type="password"
+                       id="new_password"
+                       name="new_password"
+                       minlength="8"
+                       maxlength="128"
+                       autocomplete="new-password"
+                       required>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="confirm_password">
+                    Confirm new password
+                </label>
+
+                <input type="password"
+                       id="confirm_password"
+                       name="confirm_password"
+                       autocomplete="new-password"
+                       required>
+
+            </div>
+
+            <button class="btn btn-primary full-width">
+                Change password
+            </button>
+
+        </form>
+
+        <div class="info-box">
+
+            After changing your password, you will need
+            to log in again.
+
+        </div>
+
+    </section>
+
+</div>
+
+{% endblock %}

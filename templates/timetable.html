@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% from "base.html" import csrf_input with context %}
+
+{% block title %}Timetable | ExpenseFlow{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+
+    <div>
+        <h1>Weekly timetable</h1>
+        <p>Build your own weekly routine.</p>
+    </div>
+
+</div>
+
+<section class="card">
+
+    <h3>Add timetable slot</h3>
+
+    <form method="POST">
+
+        {{ csrf_input() }}
+
+        <div class="form-grid four-columns">
+
+            <div class="form-group">
+
+                <label for="day">Day</label>
+
+                <select id="day" name="day">
+
+                    {% for day in days %}
+
+                        <option value="{{ day }}">
+                            {{ day }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="start_time">Start time</label>
+
+                <input type="time"
+                       id="start_time"
+                       name="start_time"
+                       required>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="end_time">End time</label>
+
+                <input type="time"
+                       id="end_time"
+                       name="end_time"
+                       required>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="activity">Activity</label>
+
+                <input type="text"
+                       id="activity"
+                       name="activity"
+                       maxlength="250"
+                       placeholder="Study, exercise..."
+                       required>
+
+            </div>
+
+        </div>
+
+        <button class="btn btn-primary">
+            + Add activity
+        </button>
+
+    </form>
+
+</section>
+
+<section class="card">
+
+    <div class="section-heading">
+
+        <h3>Weekly schedule</h3>
+
+        <span class="muted">Mon – Sun</span>
+
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="timetable-table">
+
+            <thead>
+
+                <tr>
+
+                    <th>Time</th>
+
+                    {% for day in days %}
+
+                        <th>{{ day[:3] }}</th>
+
+                    {% endfor %}
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for start, end in time_ranges %}
+
+                    <tr>
+
+                        <th>{{ start }} – {{ end }}</th>
+
+                        {% for day in days %}
+
+                            {% set slot = grid.get((day, start, end)) %}
+
+                            <td>
+
+                                {% if slot %}
+
+                                    <div class="slot-card"
+                                         data-day="{{ slot.day }}"
+                                         data-start="{{ slot.start_time }}"
+                                         data-end="{{ slot.end_time }}">
+
+                                        <strong>{{ slot.activity }}</strong>
+
+                                        <div class="slot-actions">
+
+                                            <a href="{{ url_for('edit_slot', slot_id=slot.id) }}">
+                                                Edit
+                                            </a>
+
+                                            <form method="POST"
+                                                  action="{{ url_for('delete_slot', slot_id=slot.id) }}"
+                                                  data-confirm="Delete this activity?">
+
+                                                {{ csrf_input() }}
+
+                                                <button class="text-danger">
+                                                    Delete
+                                                </button>
+
+                                            </form>
+
+                                        </div>
+
+                                    </div>
+
+                                {% else %}
+
+                                    <span class="muted">—</span>
+
+                                {% endif %}
+
+                            </td>
+
+                        {% endfor %}
+
+                    </tr>
+
+                {% else %}
+
+                    <tr>
+
+                        <td colspan="8" class="empty-state">
+
+                            Add your first activity to build
+                            your weekly schedule.
+
+                        </td>
+
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="muted timetable-legend">
+        <span class="legend-dot"></span>
+        Current activity is highlighted automatically.
+    </p>
+
+</section>
+
+{% endblock %}
