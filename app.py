@@ -5,7 +5,7 @@ from io import BytesIO
 from database import get_connection
 
 from pathlib import Path
-from datetime import date, datetime
+from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -14,7 +14,7 @@ from flask import (
     url_for, session, flash, g, abort, jsonify, send_file
 )
 
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, CSRFError
 from werkzeug.security import (
     generate_password_hash,
     check_password_hash
@@ -39,7 +39,10 @@ if not app.config["SECRET_KEY"]:
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = bool(os.getenv("VERCEL"))
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("VERCEL") == "1"
+app.config["SESSION_COOKIE_NAME"] = "lifeplanner_session"
+app.config["SESSION_COOKIE_PATH"] = "/"
+app.config["WTF_CSRF_TIME_LIMIT"] = 3600
 
 # Enable CSRF protection for all POST requests
 csrf = CSRFProtect(app)
@@ -182,11 +185,15 @@ def valid_time(value):
         return False
 
 
+def indian_today():
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+
+
 def get_month():
     """Read and validate the selected month."""
 
     month = request.args.get(
-        "month", date.today().strftime("%Y-%m")
+        "month", indian_today().strftime("%Y-%m")
     )
 
     try:
@@ -198,7 +205,7 @@ def get_month():
         return month
 
     except ValueError:
-        return date.today().strftime("%Y-%m")
+        return indian_today().strftime("%Y-%m")
 
 
 def monthly_summary(user_id, month):
@@ -246,7 +253,7 @@ def inject_globals():
 
     return {
         "current_user": g.user,
-        "today": date.today().isoformat(),
+        "today": indian_today().isoformat(),
         "categories": CATEGORIES,
         "days": DAYS
     }
@@ -362,9 +369,9 @@ def dashboard():
     db = get_db()
     user_id = g.user["id"]
 
-    today_date = date.today().isoformat()
-    month = date.today().strftime("%Y-%m")
-    weekday = DAYS[date.today().weekday()]
+    today_date = indian_today().isoformat()
+    month = indian_today().strftime("%Y-%m")
+    weekday = DAYS[indian_today().weekday()]
 
     summary = monthly_summary(user_id, month)
 
@@ -548,7 +555,7 @@ def delete_expense(expense_id):
     flash("Expense deleted.", "success")
 
     return redirect(url_for(
-        "expenses", month=expense["date"][:7]
+        "expenses", month=str(expense["expense_date"])[:7]
     ))
 
 
@@ -564,11 +571,11 @@ def diary():
     user_id = g.user["id"]
 
     selected_date = request.args.get(
-        "date", date.today().isoformat()
+        "date", indian_today().isoformat()
     )
 
     if not valid_date(selected_date):
-        selected_date = date.today().isoformat()
+        selected_date = indian_today().isoformat()
 
     if request.method == "POST":
 
@@ -748,7 +755,7 @@ def timetable():
     })
 
     grid = {
-        (row["day"], row["start_time"], row["end_time"]): row
+        (row["day_of_week"], row["start_time"], row["end_time"]): row
         for row in records
     }
 
@@ -1025,6 +1032,25 @@ def change_password():
 # ==================================================
 # 11. ERROR HANDLING
 # ==================================================
+
+@app.after_request
+def prevent_private_page_caching(response):
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    app.logger.warning("CSRF validation failed: %s", error.description)
+    return (
+        "<h2>Form session expired or missing</h2>"
+        "<p>Open a fresh page, enable cookies, and try again. "
+        "Your submitted changes were not processed.</p>"
+        "<p><a href='/'>Return to website</a></p>",
+        400,
+    )
+
 
 @app.errorhandler(413)
 def file_too_large(error):
