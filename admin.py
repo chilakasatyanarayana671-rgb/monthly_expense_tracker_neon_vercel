@@ -23,6 +23,7 @@ EVENTS = {
     "reject": "Registration rejected", "activate": "Account activated",
     "block": "Account blocked", "unblock": "Account unblocked",
     "delete": "Account soft deleted", "restore": "Account restored",
+    "purge": "Account and planner records permanently deleted",
     "edit": "Name and email updated", "reset": "Temporary password assigned",
     "permissions": "Feature permissions updated",
 }
@@ -194,6 +195,19 @@ def apply_action(db, user, action):
             UPDATE users SET status = %s, deleted_at = NULL, status_before_delete = NULL,
                 session_version = session_version + 1, updated_at = now() WHERE id = %s
         """, (original if original in STATUSES[:-1] else "pending", user_id))
+    elif action == "purge":
+        if status != "deleted":
+            raise ValueError("Move the account to Deleted Users before permanently deleting it.")
+        if request.form.get("confirm_purge") != "DELETE":
+            raise ValueError("Type DELETE to confirm permanent deletion.")
+        # Keep administrative events while removing their link to the erased account.
+        db.execute("UPDATE admin_activity SET target_user_id = NULL WHERE target_user_id = %s", (user_id,))
+        db.execute("UPDATE users SET approved_by = NULL WHERE approved_by = %s", (user_id,))
+        db.execute("DELETE FROM login_activity WHERE user_id = %s", (user_id,))
+        # PostgreSQL cascades the deletion to expenses, diary entries and timetable slots.
+        db.execute("DELETE FROM users WHERE id = %s AND role = 'user' AND status = 'deleted'", (user_id,))
+        audit(db, None, action)
+        return
     elif status == "deleted":
         raise ValueError("Restore the account before editing it.")
     elif action == "edit":
@@ -233,6 +247,7 @@ def change_users():
         abort(400)
 
     db = get_db()
+    purged = False
     try:
         rows = db.execute("""
             SELECT id, role, status, status_before_delete FROM users
@@ -243,6 +258,7 @@ def change_users():
         for user in rows:
             apply_action(db, user, action)
         db.commit()
+        purged = action == "purge"
         flash(EVENTS[action] + ".", "success")
     except (ValueError, psycopg.IntegrityError) as error:
         db.rollback()
@@ -252,6 +268,8 @@ def change_users():
         db.commit()
         flash(str(error) if isinstance(error, ValueError) else "The change conflicts with an existing account.", "error")
 
+    if purged:
+        return redirect(url_for("admin.users", status="deleted"))
     if len(ids) == 1 and request.form.get("return_to_account") == "1":
         return redirect(url_for("admin.account", user_id=ids[0]))
     return redirect(url_for("admin.users"))

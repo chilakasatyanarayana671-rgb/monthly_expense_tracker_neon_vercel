@@ -231,6 +231,43 @@ class PostgreSQLTests(unittest.TestCase):
         self.assertEqual(owner.get("/admin/").status_code, 200)
         self.assertEqual(self.post(owner, "/profile", {"name": "Owner", "email": "other@example.test"}).status_code, 403)
 
+    def test_permanent_deletion_requires_confirmation_and_erases_owned_records(self):
+        owner = self.owner()
+        user, _ = self.login("legacy@example.test")
+        path = f"/admin/users/{self.existing_id}"
+        self.assertNotIn(b"Permanently delete", owner.get(path).data)
+        self.assertEqual(self.post(user, "/admin/users/action", {
+            "action": "purge", "user_id": self.existing_id, "confirm_purge": "DELETE",
+        }, "/profile").status_code, 403)
+        self.action(owner, "purge", self.existing_id, confirm_purge="DELETE")
+        self.action(owner, "purge", self.owner_id, confirm_purge="DELETE")
+        self.assertEqual(owner.get("/admin/").status_code, 200)
+        self.action(owner, "delete", self.existing_id)
+        self.assertIn(b"Permanently delete", owner.get(path).data)
+        self.action(owner, "purge", self.existing_id, confirm_purge="incorrect")
+        self.assertEqual(owner.get(path).status_code, 200)
+        self.assertEqual(owner.post("/admin/users/action", data={
+            "action": "purge", "user_id": self.existing_id, "confirm_purge": "DELETE",
+        }).status_code, 400)
+
+        result = self.action(owner, "purge", self.existing_id,
+                             confirm_purge="DELETE", return_to_account="1")
+        self.assertEqual(result.location, "/admin/users?status=deleted")
+        self.assertEqual(owner.get(path).status_code, 404)
+        with get_connection() as conn:
+            for table, field in (
+                ("users", "id"), ("expenses", "user_id"), ("diary", "user_id"),
+                ("timetable", "user_id"), ("login_activity", "user_id"),
+                ("admin_activity", "target_user_id"),
+            ):
+                self.assertIsNone(conn.execute(sql.SQL("SELECT 1 FROM {} WHERE {} = %s").format(
+                    sql.Identifier(table), sql.Identifier(field)
+                ), (self.existing_id,)).fetchone())
+            self.assertIsNotNone(conn.execute("""
+                SELECT 1 FROM admin_activity
+                WHERE action = 'purge' AND result = 'success' AND target_user_id IS NULL
+            """).fetchone())
+
     def test_expense_budget_permissions_and_ownership(self):
         owner = self.owner()
         new_id = self.register("expense@example.test")

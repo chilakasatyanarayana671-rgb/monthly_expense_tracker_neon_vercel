@@ -32,7 +32,19 @@
     </form>
     {% endfor %}
     </div>
-    {% if account.status == 'deleted' %}<p>Restoring returns this account to its previous status.</p>{% endif %}
+    {% if account.status == 'deleted' %}
+    <p>Restoring returns this account to its previous status.</p>
+    <h3>Permanently delete account</h3>
+    <p>This erases the account, profile picture, budget, expenses, diary entries and timetable from the database. This action cannot be undone in the app.</p>
+    <form method="post" action="{{ action_url }}" data-confirm="Permanently delete this account and all of its planner records?">
+        {{ account_token("purge") }}
+        <div class="form-group">
+            <label for="confirm-purge">Type DELETE to confirm</label>
+            <input id="confirm-purge" name="confirm_purge" maxlength="6" autocomplete="off" required>
+        </div>
+        <button class="btn btn-danger">Permanently delete</button>
+    </form>
+    {% endif %}
 </section>
 {% endif %}
 {% if not account or account.status != 'deleted' %}

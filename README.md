@@ -59,6 +59,7 @@ The first upgrade leaves legacy accounts active and keeps their existing records
 - **Add User** creates an active account and accepts a temporary password. Share it directly through a private channel. Users must change it before opening planner features. The password reset workflow has the same requirement and revokes existing sessions.
 - **User Management** supports search, sorting, filtering and pagination. Use **Manage** or **Permissions** on a user row. Expense actions and reports require the expense tracker. Password changes and logout remain available even when planner permissions are disabled.
 - **Delete** is reversible. **Restore** returns the account to its status before deletion. **Unblock** reactivates blocked users. Rejected users can be activated manually.
+- **Permanently delete** is available under **Deleted Users → Manage**. Type `DELETE` and confirm to erase the account and its planner records from the live database. This action cannot be undone in the app. Database backups follow your provider's retention settings.
 - **Activity Logs** shows recent account administration and login results in IST. Planner content is available only to its owner.
 
 ## Run the automated tests
