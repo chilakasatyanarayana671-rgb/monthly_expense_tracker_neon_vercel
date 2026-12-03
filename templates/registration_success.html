@@ -1,0 +1,10 @@
+﻿{% extends "base.html" %}
+{% block title %}Registration received | Smart Life Planner{% endblock %}
+{% block content %}
+<section class="auth-card card">
+    <h1>Registration received</h1>
+    <p>Your account is pending administrator approval. You can sign in once an administrator approves your request.</p>
+    <p>Smart Life Planner uses its own sign-in. Entering a Gmail address does not verify ownership or sign you in through Google.</p>
+    <a class="btn btn-primary" href="{{ url_for('login') }}">Back to sign in</a>
+</section>
+{% endblock %}

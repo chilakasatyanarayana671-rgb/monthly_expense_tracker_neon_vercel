@@ -1,0 +1,36 @@
+﻿{% extends "base.html" %}
+{% block title %}Admin overview | Smart Life Planner{% endblock %}
+{% block content %}
+<h1>Admin overview</h1>
+<div class="stats-grid admin-stats">
+    <div class="card stat-card"><span>Total registered users</span><h2>{{ counts.values() | sum }}</h2></div>
+    {% for status in statuses %}
+    <a class="card stat-card" href="{{ url_for('admin.users', status=status) }}">
+        <span>{{ 'Pending approvals' if status == 'pending' else status | capitalize ~ ' users' }}</span>
+        <h2>{{ counts.get(status, 0) }}</h2>
+    </a>
+    {% endfor %}
+</div>
+<div class="two-column">
+    <section class="card">
+        <h2>User growth</h2>
+        <p class="muted">New registrations by month</p>
+        {% set peak = ((growth | map(attribute='count') | max) or 1) %}
+        {% for row in growth %}
+        <div class="growth-row">
+            <span>{{ row.label }}</span>
+            <meter min="0" max="{{ peak }}" value="{{ row.count }}" aria-label="{{ row.label }}"></meter>
+            <strong>{{ row.count }}</strong>
+        </div>
+        {% endfor %}
+    </section>
+    <section class="card">
+        <h2>New registrations</h2>
+        {% for row in recent %}
+        <div class="expense-item"><span>{{ row.name }} <small>#{{ row.id }} · {{ row.created_at | ist }}</small></span>
+        <span class="status-pill status-{{ row.status }}">{{ row.status | capitalize }}</span></div>
+        {% else %}<p class="empty-state">No registrations yet.</p>{% endfor %}
+    </section>
+</div>
+{% include "admin/activity_tables.html" %}
+{% endblock %}

@@ -103,22 +103,29 @@ document.addEventListener("DOMContentLoaded", () => {
     // 3. DELETE CONFIRMATION
     // ==========================================
 
-    document.querySelectorAll("form[data-confirm]")
-        .forEach(form => {
-
-            form.addEventListener("submit", event => {
-
-                const message =
-                    form.dataset.confirm;
-
-                if (!window.confirm(message)) {
-                    event.preventDefault();
+    document.querySelectorAll("form").forEach(form => {
+        form.addEventListener("submit", event => {
+            if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+                event.preventDefault();
+                return;
+            }
+            if (form.method === "post") {
+                form.setAttribute("aria-busy", "true");
+                if (event.submitter) {
+                    event.submitter.dataset.originalText = event.submitter.textContent;
+                    event.submitter.textContent = "Saving…";
                 }
-
-            });
-
+            }
         });
+    });
 
+    window.addEventListener("pageshow", () => {
+        document.querySelectorAll("form[aria-busy]").forEach(form => form.removeAttribute("aria-busy"));
+        document.querySelectorAll("[data-original-text]").forEach(button => {
+            button.textContent = button.dataset.originalText;
+            delete button.dataset.originalText;
+        });
+    });
 
     // ==========================================
     // 4. DISMISS NOTIFICATIONS
@@ -359,27 +366,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function highlightCurrentSlot() {
 
-        const now = new Date();
-
-        const dayNames = [
-            "Sunday",
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday"
-        ];
-
-        const currentDay = dayNames[now.getDay()];
-
-        const hours =
-            String(now.getHours()).padStart(2, "0");
-
-        const minutes =
-            String(now.getMinutes()).padStart(2, "0");
-
-        const currentTime = `${hours}:${minutes}`;
+        const parts = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Kolkata", weekday: "long",
+            hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        }).formatToParts(new Date());
+        const clock = Object.fromEntries(parts.map(part => [part.type, part.value]));
+        const currentDay = clock.weekday;
+        const currentTime = `${clock.hour}:${clock.minute}`;
 
         document.querySelectorAll("[data-day][data-start][data-end]")
             .forEach(slot => {

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "base.html" import budget_card with context %}
 
-{% block title %}Dashboard | ExpenseFlow{% endblock %}
+{% block title %}Dashboard | Smart Life Planner{% endblock %}
 
 {% block content %}
 
@@ -15,21 +15,26 @@
         <p>Track your spending and plan your day.</p>
     </div>
 
+    {% if can('expenses', 'add') %}
     <a class="btn btn-primary"
        href="{{ url_for('expenses') }}">
         + Add expense
     </a>
+    {% endif %}
 
 </div>
 
+{% if summary %}
 <h2 class="section-title">
     Monthly overview · {{ month }}
 </h2>
 
 {{ budget_card(summary) }}
+{% endif %}
 
 <div class="two-column">
 
+{% if summary %}
     <section class="card">
 
         <h3>Spending by category</h3>
@@ -44,7 +49,9 @@
         </div>
 
     </section>
+{% endif %}
 
+{% if can('diary') %}
     <section class="card">
 
         <div class="section-heading">
@@ -70,11 +77,13 @@
         {% endif %}
 
     </section>
+{% endif %}
 
 </div>
 
 <div class="two-column">
 
+{% if can('timetable') %}
     <section class="card">
 
         <div class="section-heading">
@@ -108,7 +117,9 @@
         {% endfor %}
 
     </section>
+{% endif %}
 
+{% if can('expenses') %}
     <section class="card">
 
         <div class="section-heading">
@@ -141,6 +152,7 @@
         {% endfor %}
 
     </section>
+{% endif %}
 
 </div>
 

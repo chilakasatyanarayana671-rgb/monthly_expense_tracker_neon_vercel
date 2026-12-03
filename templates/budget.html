@@ -1,0 +1,21 @@
+﻿{% extends "base.html" %}
+{% from "base.html" import csrf_input, budget_card with context %}
+{% block title %}Monthly budget | Smart Life Planner{% endblock %}
+{% block content %}
+<h1>Monthly budget</h1>
+<section class="card admin-section">
+    <form method="post">
+        {{ csrf_input() }}
+        <div class="form-group"><label>Monthly spending goal (₹)
+            <input type="number" name="monthly_goal" min="0" max="100000000" step="0.01"
+                   value="{{ '%.2f' | format(current_user.monthly_goal / 100) }}" required>
+        </label></div>
+        <button class="btn btn-primary">Save budget</button>
+    </form>
+</section>
+{% if summary %}
+<section class="admin-section"><h2>Budget progress · {{ month }}</h2>
+{{ budget_card(summary) }}
+</section>
+{% endif %}
+{% endblock %}

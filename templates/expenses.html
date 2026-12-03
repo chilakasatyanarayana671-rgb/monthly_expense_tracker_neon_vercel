@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "base.html" import csrf_input, budget_card with context %}
 
-{% block title %}Expenses | ExpenseFlow{% endblock %}
+{% block title %}Expenses | Smart Life Planner{% endblock %}
 
 {% block content %}
 
@@ -22,16 +22,22 @@
                value="{{ month }}"
                required>
 
+        <label>Search <input name="q" value="{{ query }}" maxlength="100" placeholder="Expense reason"></label>
+        <label>Category <select name="category">
+            <option value="">All categories</option>
+            {% for category in categories %}<option {{ 'selected' if selected_category == category }}>{{ category }}</option>{% endfor %}
+        </select></label>
         <button class="btn btn-secondary">View</button>
 
     </form>
 
 </div>
 
-{{ budget_card(summary) }}
+{% if summary %}{{ budget_card(summary) }}{% endif %}
 
 <div class="two-column">
 
+{% if can('add') %}
     <section class="card">
 
         <h3>Add new expense</h3>
@@ -111,7 +117,9 @@
         </form>
 
     </section>
+{% endif %}
 
+{% if summary %}
     <section class="card">
 
         <h3>Category breakdown</h3>
@@ -126,6 +134,7 @@
         </div>
 
     </section>
+{% endif %}
 
 </div>
 
@@ -180,10 +189,13 @@
 
                             <div class="actions">
 
+                                {% if can("edit") %}
                                 <a class="btn btn-small btn-secondary"
                                    href="{{ url_for('edit_expense', expense_id=expense.id) }}">
                                     Edit
                                 </a>
+                                {% endif %}
+                                {% if can("delete") %}
 
                                 <form method="POST"
                                       action="{{ url_for('delete_expense', expense_id=expense.id) }}"
@@ -196,6 +208,7 @@
                                     </button>
 
                                 </form>
+                                {% endif %}
 
                             </div>
 
@@ -221,4 +234,12 @@
 
 </section>
 
+{% if summary %}
+<section class="card admin-section">
+    <h3>Daily spending totals ? {{ month }}</h3>
+    {% for day in daily_totals %}
+    <div class="expense-item"><span>{{ day.date }}</span><strong>{{ day.total | money }}</strong></div>
+    {% else %}<p class="empty-state">No spending recorded this month.</p>{% endfor %}
+</section>
+{% endif %}
 {% endblock %}

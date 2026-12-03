@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "base.html" import csrf_input with context %}
 
-{% block title %}Profile | ExpenseFlow{% endblock %}
+{% block title %}Profile | Smart Life Planner{% endblock %}
 
 {% block content %}
 
@@ -74,13 +74,14 @@
                 <input type="email"
                        id="email"
                        name="email"
-                       value="{{ current_user.email }}"
+                       value="{{ current_user.email }}" {{ "readonly" if is_admin() }}
                        maxlength="254"
                        required>
 
             </div>
 
-            <div class="form-group">
+            {% if can("budget") %}
+<div class="form-group">
 
                 <label for="monthly_goal">
                     Monthly spending goal (₹)
@@ -101,6 +102,7 @@
 
             </div>
 
+{% endif %}
             <button class="btn btn-primary full-width">
                 Save profile
             </button>
@@ -126,75 +128,7 @@
 
     </section>
 
-    <section class="card">
-
-        <h3>Security & password</h3>
-
-        <p class="muted">
-            Keep your account secure by using a strong password.
-        </p>
-
-        <form method="POST"
-              action="{{ url_for('change_password') }}">
-
-            {{ csrf_input() }}
-
-            <div class="form-group">
-
-                <label for="current_password">
-                    Current password
-                </label>
-
-                <input type="password"
-                       id="current_password"
-                       name="current_password"
-                       autocomplete="current-password"
-                       required>
-
-            </div>
-
-            <div class="form-group">
-
-                <label for="new_password">New password</label>
-
-                <input type="password"
-                       id="new_password"
-                       name="new_password"
-                       minlength="8"
-                       maxlength="128"
-                       autocomplete="new-password"
-                       required>
-
-            </div>
-
-            <div class="form-group">
-
-                <label for="confirm_password">
-                    Confirm new password
-                </label>
-
-                <input type="password"
-                       id="confirm_password"
-                       name="confirm_password"
-                       autocomplete="new-password"
-                       required>
-
-            </div>
-
-            <button class="btn btn-primary full-width">
-                Change password
-            </button>
-
-        </form>
-
-        <div class="info-box">
-
-            After changing your password, you will need
-            to log in again.
-
-        </div>
-
-    </section>
+    <section class="card"><h2>Account security</h2><a href="{{ url_for('password_settings') }}">Change password</a></section>
 
 </div>
 

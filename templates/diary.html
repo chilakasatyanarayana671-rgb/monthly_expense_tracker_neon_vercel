@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "base.html" import csrf_input with context %}
 
-{% block title %}Daily Diary | ExpenseFlow{% endblock %}
+{% block title %}Daily Diary | Smart Life Planner{% endblock %}
 
 {% block content %}
 
@@ -92,6 +92,7 @@
 
     </section>
 
+{% if can('expenses') %}
     <section class="card">
 
         <h3>Expenses for this day</h3>
@@ -129,6 +130,7 @@
         {% endfor %}
 
     </section>
+{% endif %}
 
 </div>
 

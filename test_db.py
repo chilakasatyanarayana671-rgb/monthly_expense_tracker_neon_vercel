@@ -1,19 +1,20 @@
+﻿"""Check PostgreSQL connectivity without printing connection details."""
+import psycopg
+
 from database import get_connection
 
-try:
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("""
-                SELECT current_database() AS database,
-                       current_timestamp AS server_time
-            """)
 
-            result = cursor.fetchone()
+def main():
+    try:
+        with get_connection() as conn:
+            conn.execute("SET TRANSACTION READ ONLY")
+            conn.execute("SELECT 1").fetchone()
+    except (psycopg.Error, RuntimeError):
+        print("Database connection failed. Check DATABASE_URL and network access.")
+        return 1
+    print("PostgreSQL connection verified.")
+    return 0
 
-            print("Database connected successfully!")
-            print("Database:", result["database"])
-            print("Server Time:", result["server_time"])
 
-except Exception as e:
-    print("Database connection failed!")
-    print("Error:", e)
+if __name__ == "__main__":
+    raise SystemExit(main())

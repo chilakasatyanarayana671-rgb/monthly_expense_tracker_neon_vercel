@@ -1,0 +1,25 @@
+﻿<section class="card">
+    <h2>Recent administrative activity</h2>
+    <div class="table-responsive"><table>
+        <thead><tr><th>Time (IST)</th><th>Administrator ID</th><th>Target ID</th><th>Action</th><th>Description</th><th>Result</th></tr></thead>
+        <tbody>
+        {% for event in events %}
+        <tr><td>{{ event.created_at | ist }}</td><td>{{ event.administrator_id }}</td>
+            <td>{{ event.target_user_id or '–' }}</td><td>{{ event.action | capitalize }}</td>
+            <td>{{ event.description }}</td><td>{{ event.result | capitalize }}</td></tr>
+        {% else %}<tr><td colspan="6" class="empty-state">No administrative activity yet.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+<section class="card admin-section">
+    <h2>Recent login activity</h2>
+    <div class="table-responsive"><table>
+        <thead><tr><th>Time (IST)</th><th>User ID</th><th>Result</th></tr></thead>
+        <tbody>
+        {% for event in logins %}
+        <tr><td>{{ event.created_at | ist }}</td><td>{{ event.user_id or 'Unknown' }}</td>
+            <td>{{ event.result | replace('_', ' ') | capitalize }}</td></tr>
+        {% else %}<tr><td colspan="3" class="empty-state">No login activity yet.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>

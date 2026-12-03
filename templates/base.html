@@ -7,7 +7,7 @@
           content="width=device-width, initial-scale=1.0">
 
     <title>
-        {% block title %}ExpenseFlow{% endblock %}
+        {% block title %}Smart Life Planner{% endblock %}
     </title>
 
     <link rel="stylesheet"
@@ -36,6 +36,7 @@
         <h2>{{ summary.total | money }}</h2>
     </div>
 
+    {% if can("budget") %}
     <div class="card stat-card">
         <span>Monthly goal</span>
         <h2>{{ summary.goal | money }}</h2>
@@ -61,9 +62,11 @@
         {% endif %}
 
     </div>
+    {% endif %}
 
 </div>
 
+{% if can("budget") %}
 <div class="card">
 
     <div class="section-heading">
@@ -91,10 +94,10 @@
     {% else %}
 
         <p class="muted">
-            Set a monthly spending goal in your profile.
+            Set a monthly spending goal to track your remaining budget.
         </p>
 
-        <a href="{{ url_for('profile') }}"
+        <a href="{{ url_for('budget') }}"
            class="btn btn-secondary">
             Set goal
         </a>
@@ -103,6 +106,7 @@
 
 </div>
 
+{% endif %}
 {% endmacro %}
 
 
@@ -114,37 +118,34 @@
         <div class="brand-icon">₹</div>
 
         <div>
-            <strong>ExpenseFlow</strong>
-            <small>Personal finance</small>
+            <strong>Smart Life Planner</strong>
+            <small>Personal finance and planning</small>
         </div>
     </div>
 
     <nav class="navigation">
 
-        <a href="{{ url_for('dashboard') }}"
-           class="{{ 'active' if request.endpoint == 'dashboard' else '' }}">
-            <span>▦</span> Dashboard
-        </a>
-
-        <a href="{{ url_for('expenses') }}"
-           class="{{ 'active' if request.endpoint in ['expenses', 'edit_expense'] else '' }}">
-            <span>₹</span> Expenses
-        </a>
-
-        <a href="{{ url_for('diary') }}"
-           class="{{ 'active' if request.endpoint == 'diary' else '' }}">
-            <span>▤</span> Daily Diary
-        </a>
-
-        <a href="{{ url_for('timetable') }}"
-           class="{{ 'active' if request.endpoint in ['timetable', 'edit_slot'] else '' }}">
-            <span>▦</span> Timetable
-        </a>
-
-        <a href="{{ url_for('profile') }}"
-           class="{{ 'active' if request.endpoint == 'profile' else '' }}">
-            <span>○</span> Profile
-        </a>
+        {% if not current_user.must_change_password %}
+        {% if is_admin() %}
+        <a href="{{ url_for('admin.overview') }}">Overview</a>
+        <a href="{{ url_for('admin.users') }}">User Management</a>
+        <a href="{{ url_for('admin.users', status='pending') }}">Pending Approvals</a>
+        <a href="{{ url_for('admin.create') }}">Add User</a>
+        <a href="{{ url_for('admin.permission_list') }}">Feature Permissions</a>
+        <a href="{{ url_for('admin.users', status='deleted') }}">Deleted Users</a>
+        <a href="{{ url_for('admin.logs') }}">Activity Logs</a>
+        {% endif %}
+        {% for feature, endpoint, label in [
+            ('dashboard', 'dashboard', 'My Personal Planner' if is_admin() else 'Dashboard'),
+            ('expenses', 'expenses', 'Expenses'), ('budget', 'budget', 'Monthly budget'), ('diary', 'diary', 'Daily Diary'),
+            ('timetable', 'timetable', 'Timetable'), ('profile', 'profile', 'Profile')
+        ] %}
+        {% if can(feature) %}
+        <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint else '' }}">{{ label }}</a>
+        {% endif %}
+        {% endfor %}
+        {% endif %}
+        <a href="{{ url_for('password_settings') }}">{{ 'Settings' if is_admin() else 'Change password' }}</a>
 
     </nav>
 
@@ -154,7 +155,7 @@
 
             <img class="avatar"
                  alt="Profile picture"
-                 src="{{ url_for('profile_picture') if current_user.profile_pic else url_for('static', filename='images/avatar.svg') }}">
+                 src="{{ url_for('profile_picture') if current_user.profile_pic and can('profile') and not current_user.must_change_password else url_for('static', filename='images/avatar.svg') }}">
 
             <div>
                 <strong>{{ current_user.name }}</strong>
@@ -191,7 +192,7 @@
         </button>
 
         <div>
-            <strong>Personal workspace</strong>
+            {{ 'Administration' if request.blueprint == 'admin' else 'Personal workspace' }}
             <small>{{ today }}</small>
         </div>
 
@@ -246,9 +247,10 @@
 
 </div>
 
-<!-- Chart.js is loaded from a CDN -->
+{% if summary and request.endpoint in ("dashboard", "expenses") %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js">
 </script>
+{% endif %}
 
 <script src="{{ url_for('static', filename='js/app.js') }}">
 </script>

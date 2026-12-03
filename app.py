@@ -1,5 +1,4 @@
 import os
-import re
 import psycopg
 from io import BytesIO
 from database import get_connection
@@ -7,7 +6,10 @@ from database import get_connection
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal, InvalidOperation
-from functools import wraps
+from security import (
+    DUMMY_HASH, can, feature_required, get_db, is_admin, login_limited,
+    login_required, reserved_email, valid_email, valid_name,
+)
 
 from flask import (
     Flask, render_template, request, redirect,
@@ -19,6 +21,7 @@ from werkzeug.security import (
     generate_password_hash,
     check_password_hash
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
 from PIL import Image, ImageOps
 
@@ -36,10 +39,15 @@ app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
 if not app.config["SECRET_KEY"]:
     raise RuntimeError("Set SECRET_KEY in the .env file.")
 
+app.config["ON_VERCEL"] = os.getenv("VERCEL") == "1"
+if app.config["ON_VERCEL"]:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
+app.config["SUPER_ADMIN_EMAIL"] = os.getenv("SUPER_ADMIN_EMAIL", "").strip().lower()
+app.permanent_session_lifetime = timedelta(hours=12)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = os.getenv("VERCEL") == "1"
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("VERCEL") == "1" or os.getenv("SECURE_COOKIES") == "1"
 app.config["SESSION_COOKIE_NAME"] = "lifeplanner_session"
 app.config["SESSION_COOKIE_PATH"] = "/"
 app.config["WTF_CSRF_TIME_LIMIT"] = 3600
@@ -65,15 +73,6 @@ Image.MAX_IMAGE_PIXELS = 16_000_000
 # 2. DATABASE CONNECTION
 # ==================================================
 
-def get_db():
-    """Open one database connection per request."""
-
-    if "db" not in g:
-        g.db = get_connection()
-
-    return g.db
-
-
 @app.teardown_appcontext
 def close_db(error=None):
     """Close the database after each request."""
@@ -88,21 +87,6 @@ def close_db(error=None):
 # 3. HELPER FUNCTIONS
 # ==================================================
 
-def login_required(function):
-    """Prevent unauthenticated access to private pages."""
-
-    @wraps(function)
-    def wrapper(*args, **kwargs):
-
-        if g.user is None:
-            flash("Please log in first.", "error")
-            return redirect(url_for("login"))
-
-        return function(*args, **kwargs)
-
-    return wrapper
-
-
 @app.before_request
 def load_logged_in_user():
     """Retrieve the currently logged-in user."""
@@ -111,14 +95,48 @@ def load_logged_in_user():
 
     g.user = None
 
-    if user_id is not None:
-        g.user = get_db().execute(
-            "SELECT id, name, email, password_hash, monthly_goal, (profile_image IS NOT NULL) AS profile_pic FROM users WHERE id = %s",
-            (user_id,)
-        ).fetchone()
+    if user_id is not None and request.endpoint != "static":
+        lock = " FOR UPDATE" if request.method in {"POST", "PUT", "PATCH", "DELETE"} else ""
+        g.user = get_db().execute("""
+            SELECT id, name, email, monthly_goal, role, status, permissions,
+                   session_version, must_change_password, (profile_image IS NOT NULL) AS profile_pic
+            FROM users WHERE id = %s
+        """ + lock, (user_id,)).fetchone()
 
-        if g.user is None:
+        if (
+            not g.user or g.user["status"] != "active"
+            or session.get("session_version") != g.user["session_version"]
+            or (g.user["role"] == "super_admin" and not is_admin())
+        ):
+            g.user = None
             session.clear()
+
+
+
+@app.before_request
+def enforce_password_change():
+    if g.user and g.user["must_change_password"] and request.endpoint not in {
+        "password_settings", "change_password", "logout", "static",
+    }:
+        return redirect(url_for("password_settings"))
+
+
+def home():
+    if is_admin():
+        return url_for("admin.overview")
+    for feature, endpoint in (
+        ("dashboard", "dashboard"), ("expenses", "expenses"), ("budget", "budget"), ("diary", "diary"),
+        ("timetable", "timetable"), ("profile", "profile")
+    ):
+        if can(feature):
+            return url_for(endpoint)
+    return url_for("password_settings")
+
+
+@app.get("/settings/password")
+@login_required
+def password_settings():
+    return render_template("password.html")
 
 
 @app.template_filter("money")
@@ -160,15 +178,6 @@ def parse_money(value, allow_zero=False):
         )
 
 
-def valid_email(email):
-    return (
-        len(email) <= 254
-        and re.fullmatch(
-            r"[^@\s]+@[^@\s]+\.[^@\s]+", email
-        ) is not None
-    )
-
-
 def valid_date(value):
     try:
         parsed = date.fromisoformat(value)
@@ -185,8 +194,16 @@ def valid_time(value):
         return False
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+@app.template_filter("ist")
+def format_ist(value):
+    return value.astimezone(IST).strftime("%d %b %Y, %H:%M") if value else "–"
+
+
 def indian_today():
-    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    return datetime.now(IST).date()
 
 
 def get_month():
@@ -217,9 +234,9 @@ def monthly_summary(user_id, month):
         SELECT category, SUM(amount) AS total
         FROM expenses
         WHERE user_id = %s
-          AND to_char(expense_date, 'YYYY-MM') = %s
+          AND expense_date >= %s::date AND expense_date < %s::date + interval '1 month'
         GROUP BY category
-    """, (user_id, month)).fetchall()
+    """, (user_id, month + "-01", month + "-01")).fetchall()
 
     category_totals = {category: 0 for category in CATEGORIES}
 
@@ -227,7 +244,7 @@ def monthly_summary(user_id, month):
         category_totals[row["category"]] = int(row["total"])
 
     total = sum(category_totals.values())
-    goal = g.user["monthly_goal"]
+    goal = g.user["monthly_goal"] if can("budget") else 0
 
     remaining = goal - total
 
@@ -252,10 +269,12 @@ def inject_globals():
     """Make common values available to every template."""
 
     return {
-        "current_user": g.user,
+        "current_user": g.get("user"),
         "today": indian_today().isoformat(),
         "categories": CATEGORIES,
-        "days": DAYS
+        "days": DAYS,
+        "can": can,
+        "is_admin": is_admin
     }
 
 
@@ -267,7 +286,7 @@ def inject_globals():
 def register():
 
     if g.user:
-        return redirect(url_for("dashboard"))
+        return redirect(home())
 
     if request.method == "POST":
 
@@ -276,10 +295,10 @@ def register():
         password = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
 
-        if not 2 <= len(name) <= 100:
+        if not valid_name(name):
             flash("Name must contain 2–100 characters.", "error")
 
-        elif not valid_email(email):
+        elif not valid_email(email) or reserved_email(email):
             flash("Enter a valid email address.", "error")
 
         elif not 8 <= len(password) <= 128:
@@ -294,8 +313,8 @@ def register():
             try:
                 db.execute("""
                     INSERT INTO users
-                    (name, email, password_hash)
-                    VALUES (%s, %s, %s)
+                    (name, email, password_hash, status)
+                    VALUES (%s, %s, %s, 'pending')
                 """, (
                     name,
                     email,
@@ -304,8 +323,7 @@ def register():
 
                 db.commit()
 
-                flash("Account created. Please log in.", "success")
-                return redirect(url_for("login"))
+                return redirect(url_for("registration_success"))
 
             except psycopg.IntegrityError:
                 db.rollback()
@@ -314,36 +332,59 @@ def register():
     return render_template("register.html")
 
 
+@app.get("/register/success")
+def registration_success():
+    return render_template("registration_success.html")
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
-
     if g.user:
-        return redirect(url_for("dashboard"))
+        return redirect(home())
 
     if request.method == "POST":
-
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        if login_limited(email):
+            flash("Too many login attempts. Try again in 15 minutes.", "error")
+            return render_template("login.html"), 429, {"Retry-After": "900"}
 
-        user = get_db().execute(
-            "SELECT id, password_hash FROM users WHERE email = %s",
-            (email,)
-        ).fetchone()
+        db = get_db()
+        user = db.execute("""
+            SELECT id, email, password_hash, role, status, session_version, must_change_password
+            FROM users WHERE lower(btrim(email)) = %s
+        """, (email if valid_email(email) else "",)).fetchone()
+        authenticated = len(password) <= 128 and check_password_hash(
+            user["password_hash"] if user else DUMMY_HASH, password
+        ) and bool(user)
+        result = "invalid_credentials"
+        if authenticated:
+            result = "inactive_account"
+            if user["status"] == "active" and (
+                user["role"] != "super_admin" or reserved_email(user["email"].strip().lower())
+            ):
+                updated = db.execute("""
+                    UPDATE users SET last_login = now()
+                    WHERE id = %s AND session_version = %s AND status = 'active'
+                    RETURNING id, email, role, permissions
+                """, (user["id"], user["session_version"])).fetchone()
+                if updated:
+                    result = "success"
 
-        if (
-            user
-            and len(password) <= 128
-            and check_password_hash(
-                user["password_hash"], password
-            )
-        ):
+        db.execute("INSERT INTO login_activity (user_id, result) VALUES (%s, %s)",
+                   (user["id"] if user else None, result))
+        db.commit()
+        if result == "success":
             session.clear()
+            session.permanent = True
             session["user_id"] = user["id"]
-
+            session["session_version"] = user["session_version"]
+            g.user = updated
             flash("Welcome back!", "success")
-            return redirect(url_for("dashboard"))
+            return redirect(url_for("password_settings") if user["must_change_password"] else home())
 
-        flash("Invalid email or password.", "error")
+        message = "Your account is pending administrator approval." if authenticated and user["status"] == "pending" else "Invalid credentials or account unavailable."
+        flash(message, "error")
 
     return render_template("login.html")
 
@@ -363,7 +404,7 @@ def logout():
 # ==================================================
 
 @app.route("/")
-@login_required
+@feature_required("dashboard")
 def dashboard():
 
     db = get_db()
@@ -373,25 +414,25 @@ def dashboard():
     month = indian_today().strftime("%Y-%m")
     weekday = DAYS[indian_today().weekday()]
 
-    summary = monthly_summary(user_id, month)
+    summary = monthly_summary(user_id, month) if can("expenses", "reports") else None
 
     note = db.execute("""
         SELECT * FROM diary
         WHERE user_id = %s AND entry_date = %s
-    """, (user_id, today_date)).fetchone()
+    """, (user_id, today_date)).fetchone() if can("diary") else None
 
     slots = db.execute("""
         SELECT * FROM timetable
         WHERE user_id = %s AND day_of_week = %s
         ORDER BY start_time
-    """, (user_id, weekday)).fetchall()
+    """, (user_id, weekday)).fetchall() if can("timetable") else []
 
     recent_expenses = db.execute("""
         SELECT * FROM expenses
         WHERE user_id = %s
         ORDER BY expense_date DESC, id DESC
         LIMIT 5
-    """, (user_id,)).fetchall()
+    """, (user_id,)).fetchall() if can("expenses") else []
 
     return render_template(
         "dashboard.html",
@@ -417,7 +458,7 @@ def read_expense_form():
     category = request.form.get("category", "")
     expense_date = request.form.get("date", "")
 
-    if not 1 <= len(reason) <= 250:
+    if not 1 <= len(reason) <= 250 or "\x00" in reason:
         raise ValueError("Enter a reason of 1–250 characters.")
 
     if category not in CATEGORIES:
@@ -430,13 +471,15 @@ def read_expense_form():
 
 
 @app.route("/expenses", methods=["GET", "POST"])
-@login_required
+@feature_required("expenses")
 def expenses():
 
     db = get_db()
     user_id = g.user["id"]
 
     if request.method == "POST":
+        if not can("add"):
+            abort(403)
 
         try:
             amount, reason, category, expense_date = (
@@ -465,18 +508,30 @@ def expenses():
 
     month = get_month()
 
+    query = request.args.get("q", "").replace("\x00", "").strip()[:100]
+    category = request.args.get("category", "")
+    if category not in CATEGORIES:
+        category = ""
     records = db.execute("""
         SELECT * FROM expenses
         WHERE user_id = %s
-          AND to_char(expense_date, 'YYYY-MM') = %s
+          AND expense_date >= %s::date AND expense_date < %s::date + interval '1 month'
+          AND strpos(lower(reason), lower(%s)) > 0
+          AND (%s = '' OR category = %s)
         ORDER BY expense_date DESC, id DESC
-    """, (user_id, month)).fetchall()
+    """, (user_id, month + "-01", month + "-01", query, category, category)).fetchall()
 
     return render_template(
         "expenses.html",
         records=records,
         month=month,
-        summary=monthly_summary(user_id, month)
+        summary=monthly_summary(user_id, month) if can("reports") else None,
+        daily_totals=db.execute("""
+            SELECT expense_date, SUM(amount) AS total FROM expenses
+            WHERE user_id = %s AND expense_date >= %s::date AND expense_date < %s::date + interval '1 month'
+            GROUP BY expense_date ORDER BY expense_date DESC
+        """, (user_id, month + "-01", month + "-01")).fetchall() if can("reports") else [],
+        query=query, selected_category=category
     )
 
 
@@ -484,7 +539,7 @@ def expenses():
     "/expenses/<int:expense_id>/edit",
     methods=["GET", "POST"]
 )
-@login_required
+@feature_required("expenses", "edit")
 def edit_expense(expense_id):
 
     db = get_db()
@@ -532,7 +587,7 @@ def edit_expense(expense_id):
 
 
 @app.post("/expenses/<int:expense_id>/delete")
-@login_required
+@feature_required("expenses", "delete")
 def delete_expense(expense_id):
 
     db = get_db()
@@ -564,7 +619,7 @@ def delete_expense(expense_id):
 # ==================================================
 
 @app.route("/diary", methods=["GET", "POST"])
-@login_required
+@feature_required("diary")
 def diary():
 
     db = get_db()
@@ -586,7 +641,7 @@ def diary():
             flash("Invalid date.", "error")
             return redirect(url_for("diary"))
 
-        if not 1 <= len(note) <= 10000:
+        if not 1 <= len(note) <= 10000 or "\x00" in note:
             flash(
                 "Note must contain 1–10,000 characters.",
                 "error"
@@ -618,7 +673,7 @@ def diary():
         SELECT * FROM expenses
         WHERE user_id = %s AND expense_date = %s
         ORDER BY id DESC
-    """, (user_id, selected_date)).fetchall()
+    """, (user_id, selected_date)).fetchall() if can("expenses") else []
 
     history = db.execute("""
         SELECT entry_date FROM diary
@@ -641,7 +696,7 @@ def diary():
 
 
 @app.post("/diary/delete")
-@login_required
+@feature_required("diary")
 def delete_diary():
 
     selected_date = request.form.get("date", "")
@@ -685,7 +740,7 @@ def read_slot_form():
     if start >= end:
         raise ValueError("End time must be after start time.")
 
-    if not 1 <= len(activity) <= 250:
+    if not 1 <= len(activity) <= 250 or "\x00" in activity:
         raise ValueError("Enter an activity of 1–250 characters.")
 
     return day, start, end, activity
@@ -708,7 +763,7 @@ def slot_overlaps(day, start, end, exclude_id=0):
 
 
 @app.route("/timetable", methods=["GET", "POST"])
-@login_required
+@feature_required("timetable")
 def timetable():
 
     db = get_db()
@@ -718,9 +773,6 @@ def timetable():
 
         try:
             day, start, end, activity = read_slot_form()
-
-            # Lock the write transaction before overlap checking
-            db.execute("SELECT id FROM users WHERE id = %s FOR UPDATE", (user_id,))
 
             if slot_overlaps(day, start, end):
                 db.rollback()
@@ -770,7 +822,7 @@ def timetable():
     "/timetable/<int:slot_id>/edit",
     methods=["GET", "POST"]
 )
-@login_required
+@feature_required("timetable")
 def edit_slot(slot_id):
 
     db = get_db()
@@ -788,8 +840,6 @@ def edit_slot(slot_id):
 
         try:
             day, start, end, activity = read_slot_form()
-
-            db.execute("SELECT id FROM users WHERE id = %s FOR UPDATE", (user_id,))
 
             if slot_overlaps(day, start, end, slot_id):
                 db.rollback()
@@ -819,7 +869,7 @@ def edit_slot(slot_id):
 
 
 @app.post("/timetable/<int:slot_id>/delete")
-@login_required
+@feature_required("timetable")
 def delete_slot(slot_id):
 
     db = get_db()
@@ -885,7 +935,7 @@ def save_profile_picture(file):
 
 
 @app.get("/profile/picture")
-@login_required
+@feature_required("profile")
 def profile_picture():
     row = get_db().execute("SELECT profile_image FROM users WHERE id = %s", (g.user["id"],)).fetchone()
     if not row or not row["profile_image"]:
@@ -897,8 +947,28 @@ def profile_picture():
 # 10. PROFILE MANAGEMENT
 # ==================================================
 
+@app.route("/budget", methods=["GET", "POST"])
+@feature_required("budget")
+def budget():
+    if request.method == "POST":
+        try:
+            goal = parse_money(request.form.get("monthly_goal"), allow_zero=True)
+        except ValueError as error:
+            flash(str(error), "error")
+        else:
+            db = get_db()
+            db.execute("UPDATE users SET monthly_goal = %s, updated_at = now() WHERE id = %s",
+                       (goal, g.user["id"]))
+            db.commit()
+            flash("Budget saved.", "success")
+            return redirect(url_for("budget"))
+    month = get_month()
+    return render_template("budget.html", month=month,
+                           summary=monthly_summary(g.user["id"], month) if can("expenses", "reports") else None)
+
+
 @app.route("/profile", methods=["GET", "POST"])
-@login_required
+@feature_required("profile")
 def profile():
 
     if request.method == "POST":
@@ -911,12 +981,17 @@ def profile():
         new_picture = None
 
         try:
-            goal = parse_money(
-                request.form.get("monthly_goal", "0"),
-                allow_zero=True
-            )
+            if "monthly_goal" in request.form and not can("budget"):
+                abort(403)
+            goal = parse_money(request.form["monthly_goal"], allow_zero=True) if "monthly_goal" in request.form else None
+            if is_admin():
+                if "email" in request.form and email != g.user["email"].strip().lower():
+                    abort(403)
+                email = g.user["email"]
+            elif reserved_email(email):
+                abort(403)
 
-            if not 2 <= len(name) <= 100:
+            if not valid_name(name):
                 raise ValueError("Name must contain 2–100 characters.")
 
             if not valid_email(email):
@@ -924,8 +999,8 @@ def profile():
 
             existing = db.execute("""
                 SELECT id FROM users
-                WHERE email = %s AND id != %s
-            """, (email, g.user["id"])).fetchone()
+                WHERE lower(btrim(email)) = %s AND id != %s
+            """, (email.strip().lower(), g.user["id"])).fetchone()
 
             if existing:
                 raise ValueError("Email is already in use.")
@@ -938,7 +1013,7 @@ def profile():
             db.execute("""
                 UPDATE users
                 SET name = %s, email = %s,
-                    monthly_goal = %s,
+                    monthly_goal = COALESCE(%s, monthly_goal), updated_at = now(),
                     profile_image = COALESCE(%s, profile_image)
                 WHERE id = %s
             """, (
@@ -964,7 +1039,7 @@ def profile():
 
 
 @app.post("/profile/remove-picture")
-@login_required
+@feature_required("profile")
 def remove_profile_picture():
 
     db = get_db()
@@ -985,6 +1060,14 @@ def remove_profile_picture():
 @login_required
 def change_password():
 
+    db = get_db()
+    account = db.execute(
+        "SELECT password_hash, session_version FROM users WHERE id = %s FOR UPDATE", (g.user["id"],)
+    ).fetchone()
+    if account["session_version"] != session["session_version"]:
+        session.clear()
+        return redirect(url_for("login"))
+
     current = request.form.get("current_password", "")
     new = request.form.get("new_password", "")
     confirm = request.form.get("confirm_password", "")
@@ -992,7 +1075,7 @@ def change_password():
     if (
         len(current) > 128
         or not check_password_hash(
-            g.user["password_hash"], current
+            account["password_hash"], current
         )
     ):
         flash("Current password is incorrect.", "error")
@@ -1011,7 +1094,8 @@ def change_password():
 
         db.execute("""
             UPDATE users
-            SET password_hash = %s
+            SET password_hash = %s, must_change_password = false,
+                session_version = session_version + 1, updated_at = now()
             WHERE id = %s
         """, (
             generate_password_hash(new),
@@ -1026,7 +1110,7 @@ def change_password():
 
         return redirect(url_for("login"))
 
-    return redirect(url_for("profile"))
+    return redirect(url_for("password_settings"))
 
 
 # ==================================================
@@ -1037,19 +1121,19 @@ def change_password():
 def prevent_private_page_caching(response):
     if request.endpoint != "static":
         response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
     return response
 
 
 @app.errorhandler(CSRFError)
 def handle_csrf_error(error):
     app.logger.warning("CSRF validation failed: %s", error.description)
-    return (
-        "<h2>Form session expired or missing</h2>"
-        "<p>Open a fresh page, enable cookies, and try again. "
-        "Your submitted changes were not processed.</p>"
-        "<p><a href='/'>Return to website</a></p>",
-        400,
-    )
+    return render_template(
+        "request_error.html", title="Form session expired or missing",
+        message="Open a fresh page on the same address, enable cookies, and submit the form again.",
+    ), 400
 
 
 @app.errorhandler(413)
@@ -1057,8 +1141,8 @@ def file_too_large(error):
 
     flash("Upload is too large.", "error")
 
-    if g.user:
-        return redirect(url_for("profile"))
+    if g.get("user"):
+        return redirect(home())
 
     return redirect(url_for("login"))
 
@@ -1074,9 +1158,21 @@ def db_status():
             conn.execute("SELECT 1").fetchone()
         return jsonify(status="connected", database="PostgreSQL"), 200
     except Exception:
-        app.logger.exception("Database connection failed")
+        app.logger.warning("Database connection failed")
         return jsonify(status="disconnected"), 503
 
+
+
+from admin import admin
+
+app.register_blueprint(admin)
+
+
+@app.errorhandler(psycopg.Error)
+def database_error(error):
+    app.logger.error("Database request failed (%s)", type(error).__name__)
+    return render_template("request_error.html", title="Service unavailable",
+                           message="Please try again in a moment."), 503
 
 
 if __name__ == "__main__":

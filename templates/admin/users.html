@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "base.html" import csrf_input with context %}
+{% block title %}User management | Smart Life Planner{% endblock %}
+{% block content %}
+{% set permission_view = request.endpoint == 'admin.permission_list' %}
+<div class="page-heading">
+    <div><h1>{{ 'Feature permissions' if permission_view else 'Pending approvals' if status == 'pending' else 'Deleted users' if status == 'deleted' else 'User management' }}</h1></div>
+    <a class="btn btn-primary" href="{{ url_for('admin.create') }}">Add user</a>
+</div>
+<section class="card">
+    <p class="muted" id="permissions-guide">Open Permissions next to a user to manage their feature access.</p>
+    <form method="get" class="filter-form admin-filters">
+        <label>Search <input name="q" value="{{ query }}" placeholder="Name, email or ID" maxlength="254"></label>
+        <label>Status <select name="status">
+            <option value="">All statuses</option>
+            {% for item in statuses %}<option value="{{ item }}" {{ 'selected' if item == status }}>{{ item | capitalize }}</option>{% endfor %}
+        </select></label>
+        <label>Sort by <select name="sort">
+            {% for key, label in [('newest', 'Newest'), ('oldest', 'Oldest'), ('name', 'Name'), ('email', 'Email'), ('last_login', 'Last login')] %}
+            <option value="{{ key }}" {{ 'selected' if sort == key }}>{{ label }}</option>
+            {% endfor %}
+        </select></label>
+        <button class="btn btn-secondary">Filter</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.change_users') }}" data-confirm="Apply this action to the selected accounts?">
+        {{ csrf_input() }}
+        <div class="table-responsive" tabindex="0" role="region" aria-label="User accounts">
+            <table>
+                <thead><tr><th scope="col">Select</th><th scope="col">ID</th><th scope="col">User</th>
+                    <th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th>
+                    <th scope="col">Registered (IST)</th><th scope="col">Approved (IST)</th><th scope="col">Last login (IST)</th>
+                    <th scope="col">Permissions</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                {% for user in users %}
+                <tr>
+                    <td>{% if user.role == 'user' and user.status in ['pending', 'active'] %}
+                        <input type="checkbox" name="user_id" value="{{ user.id }}" aria-label="Select {{ user.name }}">
+                    {% endif %}</td>
+                    <td>{{ user.id }}</td>
+                    <td><div class="admin-identity"><img class="avatar" alt="" loading="lazy"
+                         src="{{ url_for('admin.picture', user_id=user.id) if user.has_picture else url_for('static', filename='images/avatar.svg') }}">
+                        <strong>{{ user.name }}</strong></div></td>
+                    <td>{{ user.email }}</td><td>{{ 'Super Admin' if user.role == 'super_admin' else 'User' }}</td>
+                    <td><span class="status-pill status-{{ user.status }}">{{ user.status | capitalize }}</span></td>
+                    <td>{{ user.created_at | ist }}</td><td>{{ user.approved_at | ist }}</td><td>{{ user.last_login | ist }}</td>
+                    <td>{% if user.role == 'super_admin' %}All features{% else %}
+                        <details><summary>View enabled</summary><ul>
+                        {% for key, label in features.items() if user.permissions.get(key, defaults[key]) %}<li>{{ label }}</li>
+                        {% else %}<li>No features enabled</li>{% endfor %}
+                        </ul></details>
+                    {% endif %}</td>
+                    <td>{% if user.role == 'user' %}
+                        <a class="btn btn-small btn-secondary" href="{{ url_for('admin.account', user_id=user.id) }}">Manage</a>
+                        <a href="{{ url_for('admin.account', user_id=user.id, _anchor='permissions') }}">Permissions</a>
+                    {% else %}<span class="muted">Protected</span>{% endif %}</td>
+                </tr>
+                {% else %}<tr><td colspan="11" class="empty-state">No users match these filters.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if users %}
+        <div class="actions admin-section">
+            <button name="action" value="approve" class="btn btn-secondary">Approve selected</button>
+            <button name="action" value="reject" class="btn btn-secondary">Reject selected</button>
+            <button name="action" value="block" class="btn btn-danger">Block selected</button>
+        </div>
+        {% endif %}
+    </form>
+    <nav class="actions admin-section" aria-label="User list pagination">
+        {% if page > 1 %}<a href="{{ url_for(request.endpoint, page=page-1, status=status, sort=sort, q=query) }}">Previous</a>{% endif %}
+        <span>Page {{ page }}</span>
+        {% if has_next %}<a href="{{ url_for(request.endpoint, page=page+1, status=status, sort=sort, q=query) }}">Next</a>{% endif %}
+    </nav>
+</section>
+{% endblock %}
